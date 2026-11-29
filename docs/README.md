@@ -16,7 +16,7 @@
 | Report how MuNet runs on my GPU (`munet.diagnose`) | [hardware-report.md](hardware-report.md) |
 | Deploy from C or C++ | [c.md](c.md) |
 | Add MuNet to an Android app | [android.md](android.md) |
-| Deploy from Rust | [../rust/README.md](../rust/README.md) |
+| Deploy from Rust | [Rust crate](../rust/README.md) |
 | Detect objects in video without copies (frame pipeline, FFmpeg, Vulkan interop) | [zero-copy.md](zero-copy.md) |
 | Look up an environment variable | [environment.md](environment.md) |
 | Fix an error | [troubleshooting.md](troubleshooting.md) |

@@ -57,6 +57,16 @@ PAGES = {
                            "Run munet.diagnose and send a hardware report so MuNet can be tuned for your GPU."),
 }
 LINK = re.compile(r"\]\((\.\./[^)\s]+)\)")
+BARE = re.compile(r"\[([\w-]+\.md)\]\(\1(#[^)]*)?\)")  # [gpus.md](gpus.md): the file name as link text
+
+
+def nav_titles(nav):
+    for item in nav:
+        for title, target in item.items():
+            if isinstance(target, list):
+                yield from nav_titles(target)
+            else:
+                yield target, title
 
 
 def on_page_markdown(markdown, page, config, files):
@@ -64,5 +74,10 @@ def on_page_markdown(markdown, page, config, files):
     if title:
         page.meta.setdefault("title", title)
         page.meta.setdefault("description", description)
+    if page.file.src_uri == "README.md":  # site/overrides/home.html draws the hero, diagram and charts above it
+        page.meta.update(template="home.html", hide=["navigation", "toc"])
+        markdown = markdown.replace("# MuNet documentation\n", "## Documentation\n", 1)
+    titles = dict(nav_titles(config["nav"]))
+    markdown = BARE.sub(lambda m: f"[{titles.get(m.group(1), m.group(1))}]({m.group(1)}{m.group(2) or ''})", markdown)
     # Links to examples/ and rust/ leave the website: point them at the repository.
     return LINK.sub(lambda m: f"]({REPO}{posixpath.normpath(posixpath.join('docs', m.group(1)))})", markdown)
