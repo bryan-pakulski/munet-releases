@@ -1,0 +1,55 @@
+# Documentation website, published to munet-releases by tools/publish_docs.py and built there by
+# .github/workflows/pages.yml (source: site/pages.yml) on every push. Page titles and descriptions: site/hooks.py.
+site_name: MuNet
+site_url: https://bryan-pakulski.github.io/munet-releases/
+site_description: >-
+  Train and run neural networks on any Vulkan GPU (AMD, Intel, NVIDIA, Apple, Android) without CUDA or ROCm:
+  PyTorch-style training, ONNX inference, fp16 / int8, multi-GPU, Python, C, C++ and Rust.
+repo_url: https://github.com/bryan-pakulski/munet-releases
+repo_name: munet-releases
+edit_uri: ""
+docs_dir: docs
+site_dir: _site
+hooks: [site/hooks.py]
+theme:
+  name: material
+  custom_dir: site/overrides
+  features: [navigation.instant, navigation.sections, navigation.top, search.suggest, content.code.copy]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+markdown_extensions:
+  - toc: {permalink: true}
+  - tables
+  - attr_list
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+nav:
+  - Home: README.md
+  - Get started:
+      - Install: getting-started.md
+      - GPU vendors: gpus.md
+      - Troubleshooting: troubleshooting.md
+  - Train:
+      - Training: training.md
+      - Data loading: data.md
+      - Multiple GPUs: multi-gpu.md
+      - Training pool: pool.md
+  - Run models:
+      - ONNX: onnx.md
+      - Inference and performance: inference.md
+      - Quantization: quantization.md
+      - Zero copy and video: zero-copy.md
+  - Deploy:
+      - C and C++: c.md
+      - Android: android.md
+  - Reference:
+      - Python API: python.md
+      - Environment variables: environment.md
+      - ONNX operator coverage: op_coverage.md
+      - Hardware report: hardware-report.md

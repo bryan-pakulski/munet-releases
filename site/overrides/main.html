@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block extrahead %}
+  {% set title = page.meta.title if page.meta and page.meta.title else config.site_name %}
+  {% set description = page.meta.description if page.meta and page.meta.description else config.site_description %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta name="twitter:card" content="summary">
+  {% if page.is_homepage %}
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MuNet",
+   "applicationCategory": "DeveloperApplication", "operatingSystem": "Linux, Windows, macOS, Android",
+   "description": {{ config.site_description | tojson }}, "url": {{ config.site_url | tojson }},
+   "downloadUrl": "https://pypi.org/project/munet-nn/", "offers": {"@type": "Offer", "price": "0"}}
+  </script>
+  {% endif %}
+{% endblock %}

@@ -66,6 +66,7 @@ Runnable examples are in [examples/python](examples/python/README.md), [examples
 [rust/examples](rust/examples). [examples/bench](examples/bench/README.md) checks correctness and speed of about 40
 public models on your GPUs.
 
+The guides are also on the [documentation website](https://bryan-pakulski.github.io/munet-releases/), with search.
 All docs: [docs/README.md](docs/README.md).
 <!-- munet-docs:end -->
 
