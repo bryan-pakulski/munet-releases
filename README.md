@@ -1,8 +1,16 @@
-# MuNet releases
+# MuNet: train and run neural networks on any GPU, without CUDA
 
-Prebuilt MuNet binaries: a neural-network runtime that compiles models (ONNX imports) into fused Vulkan compute
-kernels and runs them on any Vulkan GPU — AMD, Intel, NVIDIA, Apple (MoltenVK) and mobile — with fp16/int8
-cooperative-matrix kernels where the GPU has them.
+MuNet is a neural-network training and inference engine for any GPU with a Vulkan driver: AMD Radeon, Intel Arc and
+integrated, NVIDIA GeForce, Apple Silicon (MoltenVK) and Android phones. It needs no CUDA or ROCm. It imports ONNX and
+PyTorch models, compiles them into fused Vulkan compute kernels, and runs them in fp32, fp16, int8 or int4.
+
+- PyTorch-style training in Python, on one GPU or several of mixed vendors and sizes
+- ONNX import and export: run ONNX models on AMD and Intel GPUs as well as NVIDIA
+- C, C++ and Rust runtimes for deployment, and Android apps through the C API
+
+Documentation: [bryan-pakulski.github.io/munet-releases](https://bryan-pakulski.github.io/munet-releases/)
+
+This repository holds the prebuilt binaries, user guides and examples.
 
 | Package | Install |
 |---|---|
