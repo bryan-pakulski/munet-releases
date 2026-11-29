@@ -90,7 +90,7 @@ to_onnx(program, "model.onnx")
 ```
 
 - **Exported:** the computation, weights included. Quantized programs export as QDQ (`QuantizeLinear` /
-  `DequantizeLinear`).
+  `DequantizeLinear`); `w4` weights as int4 `DequantizeLinear` with `block_size`.
 - **Not exported:** the original layer structure, because the graph is MuNet's optimized form.
 - **Training steps** can't be exported. Compile the trained model for inference and export that.
 
@@ -172,9 +172,12 @@ With `munet_onnx_options.cache_path` / `OnnxOptions::cache`, the import is kept 
 
 - **Opsets.** ONNX opsets 13-21. Files with opsets 7-12 (YOLOv5-v8, PP-OCR and other older exports) are upgraded
   automatically.
-- **Operators.** All 191 default-domain operators; [op_coverage.md](https://github.com/bryan-pakulski/munet-releases/blob/main/docs/op_coverage.md) is the table.
+- **Operators.** All 191 default-domain operators, plus `com.microsoft` `MatMulNBits`.
+  [op_coverage.md](https://github.com/bryan-pakulski/munet-releases/blob/main/docs/op_coverage.md) is the table;
   `munet.interop.SUPPORTED_ONNX` lists them in code.
-- **Quantized models.** QDQ (`QuantizeLinear` / `DequantizeLinear`) and QLinear graphs run on int8 kernels.
+- **Quantized models.** QDQ (`QuantizeLinear` / `DequantizeLinear`) and QLinear graphs run on int8 kernels. int4 /
+  uint4 weights (blocked `DequantizeLinear`, `MatMulNBits`) run as packed int4
+  ([quantization.md](quantization.md#pre-quantized-onnx-models)).
 - **Resolved at import.** Sequences, optionals, control flow on constants, and recurrent layers (unrolled).
 - **Fused automatically.** Attention patterns (`MatMul → [scale] → [+ bias/mask] → Softmax → MatMul`) become one
   flash-attention kernel.

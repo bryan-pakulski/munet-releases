@@ -74,8 +74,9 @@ onnx.input_shapes = shapes; onnx.input_shape_count = 2;
 munet_program* program = munet_load_onnx("detector.onnx", &onnx, &options);   /* munet_load_onnx_on: on a context */
 ```
 
-The native importer builds the same graph as Python's `from_onnx`, including QDQ / int8 layers, NonMaxSuppression and
-control flow. Details: [onnx.md](onnx.md#native-import-load-onnx-without-python).
+The native importer builds the same graph as Python's `from_onnx`, including QDQ / int8 layers, int4 weights
+(`MatMulNBits`, blocked `DequantizeLinear`), NonMaxSuppression and control flow. Details:
+[onnx.md](onnx.md#native-import-load-onnx-without-python).
 
 `munet_onnx_options` also takes int8 activation scales and a cache file:
 

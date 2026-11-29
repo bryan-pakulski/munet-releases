@@ -4,7 +4,7 @@ site_name: MuNet
 site_url: https://bryan-pakulski.github.io/munet-releases/
 site_description: >-
   Train and run neural networks on any Vulkan GPU (AMD, Intel, NVIDIA, Apple, Android) without CUDA or ROCm:
-  PyTorch-style training, ONNX inference, fp16 / int8, multi-GPU, Python, C, C++ and Rust.
+  PyTorch-style training, ONNX inference, fp16 / int8 / int4, multi-GPU, Python, C, C++ and Rust.
 repo_url: https://github.com/bryan-pakulski/munet-releases
 repo_name: munet-releases
 edit_uri: ""

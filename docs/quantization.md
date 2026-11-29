@@ -4,11 +4,11 @@
 |---|---|
 | An ONNX CNN (YOLO, ResNet, RT-DETR...) | [calibrate and import with int8 convolutions](#int8-for-onnx-models) |
 | An ONNX model and a validation metric, and you want the best speed/accuracy trade-off | [`autoquantize`](#pick-layers-automatically) |
-| An already-quantized ONNX model (QDQ or QLinear) | [import it as is](#pre-quantized-onnx-models) |
+| An already-quantized ONNX model (QDQ, QLinear, int4 `MatMulNBits`) | [import it as is](#pre-quantized-onnx-models) |
 | A MuNet model with `Linear` layers (MLPs, transformers, LLM-style decode) | [`munet.quantize`](#quantize-munet-linear-layers) |
 | Accuracy loss to recover | [quantization-aware training](#quantization-aware-training) |
 
-All int8 programs save to `.mnet` with their scales. C, C++ and Rust load them as int8 with no extra setup.
+All int8 and int4 programs save to `.mnet` with their scales. C, C++ and Rust load them quantized with no extra setup.
 
 ## int8 for ONNX models
 
@@ -80,6 +80,8 @@ model = from_onnx("model-qdq.onnx", input_shapes=...)
 - **int8 kernels:** symmetric int8 QDQ `MatMul`s run on the int8 GEMM.
 - **int4 weights:** int4 / uint4 `DequantizeLinear` (including `block_size`) and `com.microsoft` `MatMulNBits`
   feeding a `MatMul` run on packed int4 weights, with zero points.
+- **Typical int4 sources:** ONNX Runtime GenAI, Olive and Optimum weight-only exports (`MatMulNBits`), and QDQ
+  models with int4 `DequantizeLinear` weights. Both importers (Python and native C/C++/Rust) read them.
 - **Float path:** other quantized operators run as quantize → float op → dequantize. This is exact but not faster
   than fp16.
 
@@ -123,7 +125,10 @@ model.train()
 
 ## Limits
 
-- **What stays fp16:** 1x1 convolutions, asymmetric (zero-point) ranges, and batched right-hand matmul operands.
+- **What stays fp16:** 1x1 convolutions, asymmetric (zero-point) activation ranges, and batched right-hand matmul
+  operands. Weight zero points are fine: int4 and int8 weights keep them.
+- **int4 ONNX limits:** `MatMulNBits` with 4 or 8 bits, integer zero points and no `g_idx`. Blocked int4 weights
+  that don't feed a 2-D `MatMul` (axis 0, `K` a multiple of `block_size`) are dequantized at import and run in fp16.
 - **Accuracy without a GPU.** The quantize-dequantize arithmetic also runs on CPU and fp32 plans, so you can check a
   selection's accuracy on any machine.
 - **Export.** `to_onnx` exports quantized programs as QDQ ([onnx.md](onnx.md#export-to-onnx)).

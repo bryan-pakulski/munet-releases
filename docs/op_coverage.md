@@ -10,7 +10,8 @@ import from constant inputs (MuNet tensors are numeric and static). NonMaxSuppre
 on the host and the call returns int64 [num_selected, 3]. Sequences and optionals are resolved at import; If selects
 a branch (constant condition) or both branches with Where (runtime condition, equal shapes); Loop/Scan/SequenceMap
 and RNN/GRU/LSTM are unrolled over static lengths (Loop conditions must be known at import). Random operators
-draw new samples every call (a per-program counter).
+draw new samples every call (a per-program counter). One non-default-domain operator is also imported:
+com.microsoft MatMulNBits (4- or 8-bit weight-only matmul).
 
 Supported: 191 of 191 operators.
 
@@ -58,7 +59,7 @@ Supported: 191 of 191 operators.
 | DFT | yes | yes | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-DFT-*] |
 | DeformConv | yes | yes | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-DeformConv-*] |
 | DepthToSpace | yes | yes | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-DepthToSpace-*] |
-| DequantizeLinear | yes | yes | yes | yes | int8/uint8/int16/uint16 quantized, float32 | tests/test_interop.py::test_qdq_matmul_import_matches_onnxruntime_and_uses_int8 |
+| DequantizeLinear | yes | yes | yes | yes | int4/uint4/int8/uint8/int16/uint16 quantized, float32 | tests/test_interop.py::test_qdq_matmul_import_matches_onnxruntime_and_uses_int8 |
 | Det | yes | no (forward only) | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-Det-*] |
 | Div | yes | yes | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-Div-*] |
 | Dropout | yes | yes | yes | yes | float32 | tests/test_onnx_ops.py::test_onnx_op_matches_onnxruntime[*-Dropout-*] |

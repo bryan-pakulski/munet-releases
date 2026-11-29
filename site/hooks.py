@@ -29,11 +29,11 @@ PAGES = {
                 "Import ONNX and PyTorch models and run them on AMD, Intel, NVIDIA and mobile GPUs; "
                 "export MuNet models to ONNX. An ONNX Runtime alternative."),
     "inference.md": ("Fast GPU inference with Vulkan: fp16, batching",
-                     "Make ONNX and PyTorch model inference fast on any GPU: fp16 and int8, autotuning, "
+                     "Make ONNX and PyTorch model inference fast on any GPU: fp16, int8 and int4, autotuning, "
                      "batching, saved .mnet programs, measuring."),
     "quantization.md": ("int8 and int4 quantization for GPU inference",
                         "Calibrate int8 convolutions, quantize Linear layers to int8 / int4 and import "
-                        "pre-quantized (QDQ, QLinear) ONNX models."),
+                        "pre-quantized ONNX models: QDQ, QLinear, int4 MatMulNBits."),
     "gpus.md": ("AMD, Intel, NVIDIA and mobile GPU setup for MuNet",
                 "Vulkan drivers, cooperative-matrix (tensor core) support and container setup for Radeon, "
                 "Arc, GeForce, Adreno and Mali GPUs."),

@@ -98,10 +98,13 @@ especially for small models.
 - **High-resolution frames:** split them into tiles and run the tiles as one batch. The C/C++/Rust frame pipeline
   does this on the GPU ([zero-copy.md](zero-copy.md)).
 
-## int8
+## int8 and int4
 
 CNN convolutions can run in int8 after calibration. The gain depends on model size: large convolutions gain most,
 tiny models little. Check accuracy on your validation set.
+
+Linear layers and int4 ONNX models (`MatMulNBits`, int4 QDQ) keep int4 weights on the GPU: a quarter of fp16's
+memory, and faster when decoding one row at a time.
 
 How to calibrate and choose layers: [quantization.md](quantization.md). Runnable example:
 [examples/python/quantize_int8.py](https://github.com/bryan-pakulski/munet-releases/blob/main/examples/python/quantize_int8.py).
