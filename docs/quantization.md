@@ -78,6 +78,8 @@ model = from_onnx("model-qdq.onnx", input_shapes=...)
 ```
 
 - **int8 kernels:** symmetric int8 QDQ `MatMul`s run on the int8 GEMM.
+- **int4 weights:** int4 / uint4 `DequantizeLinear` (including `block_size`) and `com.microsoft` `MatMulNBits`
+  feeding a `MatMul` run on packed int4 weights, with zero points.
 - **Float path:** other quantized operators run as quantize → float op → dequantize. This is exact but not faster
   than fp16.
 
@@ -102,6 +104,8 @@ device="cpu")`. Note the default observer here is `"minmax"`, not `"mse"`.
 | `w4` | int4, groups of 128 | fp16 | batch 1-8, memory-limited |
 
 Weight-only schemes save memory (half for `w8`, a quarter for `w4`). Above 8 rows they run about as fast as fp16.
+`to_onnx` exports `w4` weights as int4 `DequantizeLinear` with `block_size`, so onnxruntime and `from_onnx` load them
+as int4.
 
 Check accuracy with `mu.quantization.compare(fp32_program, quantized_program, inputs)`. It returns the cosine,
 max error and relative error.
