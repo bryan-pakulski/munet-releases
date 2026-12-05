@@ -18,6 +18,7 @@ boxes = outputs.numpy()                                        # one output: a R
 | `device` | `"vulkan"` | `"vulkan:N"` for GPU N, `"cpu"` for the reference executor |
 | `precision` | `"mixed"` | see [inference.md](inference.md#precision) |
 | `input_shapes` | `None` (shapes from the file) | `{input name: shape}` for symbolic dimensions |
+| `constant_inputs` | `None` | `{input name: value}` binds inputs to fixed values, e.g. `{"num_logits_to_keep": 1}` for LLM exports |
 | `max_specializations` | `8` | programs kept when shapes stay symbolic (see [Input shapes](#input-shapes)) |
 | `int8` | `None` | activation scales from `calibrate_onnx`: int8 convolutions ([quantization.md](quantization.md)) |
 | `optimize` | `True` | merge layers before import (see below) |
@@ -156,8 +157,9 @@ With `munet_onnx_options.cache_path` / `OnnxOptions::cache`, the import is kept 
   select picks per call. `Loop` / `Scan` / `SequenceMap` unroll when their trip counts and conditions are known at
   import.
 - **Limits.** Unrolling is capped at 65536 iterations per loop and 4 million graph nodes per import.
-- **Rejections.** The same as Python: unknown operators, string tensors that reach the graph, external tensor data,
-  model-local functions. Errors name the node and operator.
+- **Rejections.** The same as Python: unknown operators, string tensors that reach the graph, model-local functions.
+  Errors name the node and operator. The transformer `com.microsoft` operators below are Python-only.
+- **External data.** Read relative to the model file. Locations must stay inside the model's directory.
 - **Folded constants.** Floating-point folds of constants (e.g. `Log` or `MatMul` of two constants) can differ from
   Python's in the last bit.
 - **Legacy opsets.** Opset 7-12 operators are upgraded per operator.
@@ -172,7 +174,11 @@ With `munet_onnx_options.cache_path` / `OnnxOptions::cache`, the import is kept 
 
 - **Opsets.** ONNX opsets 13-21. Files with opsets 7-12 (YOLOv5-v8, PP-OCR and other older exports) are upgraded
   automatically.
-- **Operators.** All 191 default-domain operators, plus `com.microsoft` `MatMulNBits`.
+- **Operators.** All 191 default-domain operators, plus `com.microsoft` `MatMulNBits`. The Python importer also
+  imports the ONNX Runtime transformer operators `GroupQueryAttention`, `RotaryEmbedding`, `GatherBlockQuantized`
+  and `SimplifiedLayerNormalization`. `GroupQueryAttention` needs a static, fully valid KV cache (no padding).
+- **External tensor data.** `.onnx_data` sidecar files load from the model's directory. Pass a path, not a
+  `ModelProto`.
   [op_coverage.md](https://github.com/bryan-pakulski/munet-releases/blob/main/docs/op_coverage.md) is the table;
   `munet.interop.SUPPORTED_ONNX` lists them in code.
 - **Quantized models.** QDQ (`QuantizeLinear` / `DequantizeLinear`) and QLinear graphs run on int8 kernels. int4 /
@@ -189,7 +195,6 @@ With `munet_onnx_options.cache_path` / `OnnxOptions::cache`, the import is kept 
 | Error | Cause | Fix |
 |---|---|---|
 | `UnsupportedOperatorError: ... data-dependent output size` | an output's size depends on input values (e.g. `NonZero` feeding later ops) | move that part out of the model, or use fixed-size ops (`nn.functional.nms` with `max_output`) |
-| `... external tensor data` | weights stored in separate files | `onnx.load(path)` then `onnx.save(model, "single.onnx", save_as_external_data=False)` (models under 2 GB) |
 | `declared output shape differs` | the file declares an output shape that doesn't match the computation | re-export, or fix the declared shape with `onnx.shape_inference` |
 | NonMaxSuppression consumed inside the graph | dynamic result size | NMS must be a model output |
 | values far off in fp16 | the model has activations beyond fp16 range | `precision="mixed"` or `"fp32"`; compare with `infer_onnx.py --compare` |

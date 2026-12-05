@@ -30,9 +30,14 @@ above, to use tensor / matrix cores.
 How a step works:
 
 1. The batch is split on dim 0 into one shard per GPU.
-2. Every GPU computes its shard's gradients in parallel.
-3. The gradients are averaged, weighted by shard size.
-4. One optimizer step is applied, and all GPUs receive the new weights.
+2. Every GPU keeps its own copy of the weights, optimizer state and buffers in device memory.
+3. Every GPU applies the previous step's averaged gradient, then computes its shard's gradients, in one program.
+4. Each GPU's gradients leave the device in chunks of about 16 MB, written straight to host memory as backward
+   produces them, so the transfer overlaps the rest of backward. The host sums them weighted by shard size and sends
+   the sum to every GPU as an input of the next step. Weights are never sent between GPUs.
+
+A step's update is applied at the start of the next step. Reading weights on the host (`p.numpy()`, `state_dict`)
+applies it first, so `model` always shows the trained weights.
 
 The result is the same as one full-batch step on a single GPU, for any split. Training code is unchanged: `model`
 holds the trained weights afterwards, so evaluate, checkpoint and export as usual.
@@ -73,6 +78,9 @@ dp = mu.DataParallel(loss_fn, model.parameters(), optimizer, devices,
 
 `dp.counts` shows the rows each GPU got in the last step. Weights, gradients and optimizer state take the same memory
 on every card, so the smallest card fills up first. If it runs out, add a cap for it (next setup).
+
+**Cards of similar speed: keep `"even"`.** Per-GPU times include the shared PCIe and host work, so `"auto"` can
+misjudge close cards. On an RTX 3060 + Arc B580 at batch 16 it moved to 5 / 11 rows and fell from 39.9 to 26.7 rows/s.
 
 **Fastest: split by speed, cap by memory.** `"auto"` gives the fastest card about half of every batch. The caps keep the
 smaller cards inside their memory whatever the speed measurement says:
@@ -118,8 +126,14 @@ display and anything else running on it.
   of the batch and stops after 4 moves, so expect a few slow steps at the start and none after.
 - **Out of memory.** If a GPU runs out of memory, the error names the replica, device and row count. Lower that
   GPU's weight or `max_rows`.
-- **Gradient exchange.** Gradients are averaged on the host, so throughput scales best when compute per step is
-  large compared with the model size. Use big batches, and convolutional or attention models rather than tiny MLPs.
+- **Gradient exchange.** Each step moves one gradient-sized vector per GPU through the host each way, so throughput
+  scales best when compute per step is large compared with the model size. Use big batches, and convolutional or
+  attention models rather than tiny MLPs.
+- **`gradient_dtype`.** `"fp32"` (default) is exact. `"fp16"` and `"bf16"` halve the bytes on the bus and `"int8"`
+  (one scale per 256 values) quarters them. The host decodes, sums in float32 and re-encodes in one native pass.
+  On an RTX 3060 + Arc B580 (RTDETRv2, batch 8), rows/s were: fp32 24.9, fp16 29.2, bf16 31.4, int8 35.0.
+  Prefer `"bf16"` for a safe speedup. Try `"int8"` when the link is the bottleneck, and check that the loss
+  still tracks fp32.
 - **One machine only.** DataParallel covers the GPUs in one machine. Training across machines uses the training pool
   ([pool.md](pool.md)).
 

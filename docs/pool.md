@@ -127,6 +127,14 @@ p.close()                                # tells the nodes the pool is finished
   order. `p.prefetch_shards(shards, weights)` and `p.step_shards()` do the same for explicit shards.
   `p.steps(batches)` trains on every batch of an iterable, keeps the next one queued and yields each loss. See
   [Slow links](#slow-links).
+- `p.steps(batches)` lets the pool join consecutive batches into one step (`merge="auto"`, the default). It starts
+  at one batch and doubles while batches per second over 5 steps rise by 5%, up to 4 batches, then keeps the best
+  size. This changes the effective batch size. `merge=N` joins a fixed N; `merge=1` trains each batch as its own step.
+  `shards=True`: each item is a list of shards.
+- A step of n batches runs at the learning rate times n (SGD) or sqrt(n) (AdamW), reached linearly over 50 steps after
+  each change of n. The set rate is restored after the step, so schedulers keep working. `scale_lr=False` turns this
+  off.
+  `p.status()["merged"]` is the batches in the last step.
 - `p.status()` returns the weights version, queue lengths, and per node: device, tasks, rows, compute seconds,
   rejected results, `backups` (tasks it took while another node held them), `late` (results that arrived after
   another node's), `carried` (shards whose answer was late for a [local round](#local-steps)), `encoding`,
@@ -551,6 +559,30 @@ for images, labels in loader:            # 128 rows: 32 local steps of 4 rows, s
 - It needs one loss function: a list of stages or `memory_limit` raises `ValueError`, and the training step is never
   cut.
 - The result differs from single-machine training.
+
+## Resident weights
+
+`Pool(..., resident=True)` keeps exact training but stops sending the weights every step. Each node keeps the
+parameters and optimizer state on its device and applies the same summed gradient as the master.
+
+```python
+p = pool.Pool(loss_fn, model.parameters(), optimizer, token=token, shard_rows=4, resident=True,
+              gradient_dtype="bf16")
+```
+
+1. A node returns the loss and its shard's gradient, scaled by the shard's share of the step's rows.
+2. The master sums the gradients in shard order, applies the sum with its optimizer, and keeps the sum.
+3. A node's next task carries that sum. The node applies it on its device, then computes its next shard.
+
+- Applies to pools of one program: automatic cuts, `local=False`, no `memory_limit`. Other pools ignore it.
+- `gradient_dtype`: `"fp32"` (default), `"bf16"`, `"fp16"` or `"int8"` (one scale per 256 values). Gradients and sums
+  travel in it as raw bytes. Below fp32, training is close to, not equal to, fp32 training.
+- A node that is behind by more than one step, joins late or failed is sent all state again. Every node is also sent
+  all state every `resync_rounds` steps (default 200).
+- Optimizer settings (learning rate) and BatchNorm statistics are sent every step. BatchNorm statistics come back
+  from each shard and are averaged, as in other pools.
+- The master stays the authority: `state_dict()` and late nodes read its copy.
+- One shard per task: no bundles or joined shards.
 
 ## Nodes that leave or fail
 

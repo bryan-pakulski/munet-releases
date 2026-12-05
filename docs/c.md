@@ -104,7 +104,8 @@ munet_calibration_free(cal);
 
 Random operators keep a step counter that advances every `munet_run`. `munet_save` / `munet_load` preserve it.
 
-Models with external tensor data or model-local functions need the Python importer. Export those from Python
+Models with model-local functions or ONNX Runtime transformer operators (`GroupQueryAttention`, ...) need the
+Python importer. Export those from Python
 (`pip install munet-nn`):
 
 ```python
