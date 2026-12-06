@@ -56,7 +56,7 @@ Runnable example: [examples/python/train_multi_gpu.py](../examples/python/train_
 |---|---|
 | `"even"` (default) | equal |
 | `"memory"` | proportional to each GPU's memory (24 GB : 12 GB : 8 GB → 24 : 12 : 8) |
-| `"auto"` | proportional to each GPU's measured speed, re-balanced over the first steps |
+| `"auto"` | proportional to each GPU's speed, measured over the first steps, then fixed |
 | `[3, 2, 1]` | fixed weights, one per device |
 
 | `max_rows=` | Effect |
@@ -80,7 +80,7 @@ dp = mu.DataParallel(loss_fn, model.parameters(), optimizer, devices,
 on every card, so the smallest card fills up first. If it runs out, add a cap for it (next setup).
 
 **Cards of similar speed: keep `"even"`.** Per-GPU times include the shared PCIe and host work, so `"auto"` can
-misjudge close cards. On an RTX 3060 + Arc B580 at batch 16 it moved to 5 / 11 rows and fell from 39.9 to 26.7 rows/s.
+misjudge close cards and make the step slower.
 
 **Fastest: split by speed, cap by memory.** `"auto"` gives the fastest card about half of every batch. The caps keep the
 smaller cards inside their memory whatever the speed measurement says:
@@ -90,7 +90,7 @@ dp = mu.DataParallel(loss_fn, model.parameters(), optimizer, devices,
                      precision="mixed", split="auto", max_rows=[None, 160, 96])   # example caps: measure yours below
 ```
 
-**Fixed: you know the ratio.** This avoids the recompiles `"auto"` does while it settles:
+**Fixed: you know the ratio.** This skips the timing steps and the one recompile `"auto"` does:
 
 ```python
 dp = mu.DataParallel(..., devices, split=[2, 1, 1], max_rows=[None, 160, 96])
@@ -122,8 +122,8 @@ display and anything else running on it.
 
 - **The global batch must fit.** It cannot exceed the sum of the caps, and must have at least one row per GPU.
   Otherwise `dp.step` raises `ValueError`.
-- **Shapes are static.** Each new shard size compiles a program for that GPU once. `"auto"` moves in steps of 1/16
-  of the batch and stops after 4 moves, so expect a few slow steps at the start and none after.
+- **Shapes are static.** Each new shard size compiles a program for that GPU once. `"auto"` runs a few even steps,
+  then sets the split once in steps of 1/16 of the batch, so expect a few slow steps at the start and none after.
 - **Out of memory.** If a GPU runs out of memory, the error names the replica, device and row count. Lower that
   GPU's weight or `max_rows`.
 - **Gradient exchange.** Each step moves one gradient-sized vector per GPU through the host each way, so throughput
@@ -131,7 +131,6 @@ display and anything else running on it.
   attention models rather than tiny MLPs.
 - **`gradient_dtype`.** `"fp32"` (default) is exact. `"fp16"` and `"bf16"` halve the bytes on the bus and `"int8"`
   (one scale per 256 values) quarters them. The host decodes, sums in float32 and re-encodes in one native pass.
-  On an RTX 3060 + Arc B580 (RTDETRv2, batch 8), rows/s were: fp32 24.9, fp16 29.2, bf16 31.4, int8 35.0.
   Prefer `"bf16"` for a safe speedup. Try `"int8"` when the link is the bottleneck, and check that the loss
   still tracks fp32.
 - **One machine only.** DataParallel covers the GPUs in one machine. Training across machines uses the training pool
@@ -168,6 +167,36 @@ batch when it is free, and faster GPUs do more of the work. See
 [examples/python/infer_multi_gpu.py](../examples/python/infer_multi_gpu.py).
 
 From C, C++ and Rust, load the `.mnet` once per GPU (`options.device = N`) and use one thread per program.
+
+## A model larger than one GPU
+
+Give a list of devices. MuNet cuts the model into one part per device and runs the parts in order.
+
+```python
+from munet.interop import from_onnx
+
+model = from_onnx("model.onnx", device=["vulkan:0", "vulkan:1"], native=True)
+out = model(x)
+```
+
+For a language model:
+
+```python
+from munet.llm import CausalLM
+
+lm = CausalLM.from_pretrained("path/to/model", device=["vulkan:0", "vulkan:1"])
+```
+
+What to know:
+
+- Each GPU gets a share of the weights that matches its memory.
+- To set the shares yourself, pass `split=[2, 1]` to `CausalLM.from_pretrained`, or use
+  `munet.split.split_model(onnx_model, [2, 1])` with `munet.split.load_stages(...)`.
+- If loading runs out of system memory, list a GPU twice (`["vulkan:0", "vulkan:0", "vulkan:1", "vulkan:1"]`).
+  Smaller parts load with less memory.
+- If a GPU runs out of memory while loading, give it a smaller share.
+- The parts run one after another. This is for models that do not fit on one GPU. It does not make a model that fits
+  on one GPU faster.
 
 ## Choosing devices
 
